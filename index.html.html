@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Runner Corrigido</title>
+    <style>
+        :root {
+            --neon-blue: #00f2ff;
+            --neon-pink: #ff007b;
+            --turbo-color: #007bff;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #050505;
+            color: white;
+            font-family: sans-serif;
+            touch-action: none;
+        }
+
+        #game {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            background: #0a0a0a;
+        }
+
+        .lane {
+            position: absolute;
+            width: 33.33%;
+            height: 100%;
+            border-right: 1px solid rgba(255,255,255,0.05);
+        }
+
+        #player {
+            width: 50px;
+            height: 50px;
+            background: var(--neon-blue);
+            position: absolute;
+            bottom: 60px; /* Distância do fundo */
+            border-radius: 8px;
+            transition: left 0.1s ease-out;
+            box-shadow: 0 0 20px var(--neon-blue);
+            z-index: 10;
+        }
+
+        .obstacle, .powerup {
+            width: 50px;
+            height: 50px;
+            position: absolute;
+            border-radius: 6px;
+        }
+
+        .obstacle { background: var(--neon-pink); box-shadow: 0 0 15px var(--neon-pink); }
+        .powerup { background: var(--turbo-color); box-shadow: 0 0 20px var(--turbo-color); border: 2px solid #fff; }
+
+        #score {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+<div id="score">Pontos: 0</div>
+<div id="game">
+    <div class="lane" style="left:0%"></div>
+    <div class="lane" style="left:33.33%"></div>
+    <div class="lane" style="left:66.66%"></div>
+    <div id="player"></div>
+</div>
+
+<script>
+const player = document.getElementById("player");
+const game = document.getElementById("game");
+const scoreEl = document.getElementById("score");
+
+let lane = 1;
+let score = 0;
+let speed = 7;
+let isTurbo = false;
+let gameOver = false;
+let obstacles = [];
+
+function updatePlayer() {
+    const laneWidth = window.innerWidth / 3;
+    // Centraliza o cubo de 50px na pista
+    player.style.left = (lane * laneWidth + (laneWidth / 2) - 25) + "px";
+}
+
+// Controles
+document.addEventListener("keydown", (e) => {
+    if (gameOver) return;
+    if ((e.key === "ArrowLeft" || e.key === "a") && lane > 0) lane--;
+    if ((e.key === "ArrowRight" || e.key === "d") && lane < 2) lane++;
+    updatePlayer();
+});
+
+function spawn() {
+    if (gameOver) return;
+    const laneIndex = Math.floor(Math.random() * 3);
+    const isPowerUp = Math.random() > 0.9;
+    
+    const el = document.createElement("div");
+    el.className = isPowerUp ? "powerup" : "obstacle";
+    el.style.top = "-60px";
+    game.appendChild(el);
+
+    obstacles.push({
+        el: el,
+        lane: laneIndex,
+        y: -60,
+        type: isPowerUp ? 'turbo' : 'enemy'
+    });
+
+    setTimeout(spawn, Math.max(400, 1000 - (score * 5)));
+}
+
+function gameLoop() {
+    if (gameOver) return;
+
+    const laneWidth = window.innerWidth / 3;
+    const playerTop = player.offsetTop;
+    const playerBottom = playerTop + 50;
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        let obs = obstacles[i];
+        obs.y += speed;
+        obs.el.style.top = obs.y + "px";
+        obs.el.style.left = (obs.lane * laneWidth + (laneWidth / 2) - 25) + "px";
+
+        // --- LÓGICA DE COLISÃO CORRIGIDA ---
+        // Só checa colisão se o objeto estiver na mesma pista que o jogador
+        if (obs.lane === lane) {
+            // Verifica se a base do obstáculo passou do topo do jogador 
+            // E se o topo do obstáculo ainda não passou da base do jogador
+            if (obs.y + 45 > playerTop && obs.y < playerBottom - 5) {
+                if (obs.type === 'enemy' && !isTurbo) {
+                    endGame();
+                    return;
+                } else if (obs.type === 'turbo') {
+                    activateTurbo();
+                    obs.el.remove();
+                    obstacles.splice(i, 1);
+                    continue;
+                }
+            }
+        }
+
+        // Remove se sair da tela
+        if (obs.y > window.innerHeight) {
+            obs.el.remove();
+            obstacles.splice(i, 1);
+            score++;
+            scoreEl.innerText = "Pontos: " + score;
+            if (score % 10 === 0) speed += 0.5;
+        }
+    }
+    requestAnimationFrame(gameLoop);
+}
+
+function activateTurbo() {
+    isTurbo = true;
+    speed *= 2;
+    player.style.background = "#fff";
+    setTimeout(() => {
+        isTurbo = false;
+        speed /= 2;
+        player.style.background = "var(--neon-blue)";
+    }, 2500);
+}
+
+function endGame() {
+    gameOver = true;
+    alert("Game Over! Pontos: " + score);
+    location.reload();
+}
+
+updatePlayer();
+spawn();
+gameLoop();
+window.onresize = updatePlayer;
+</script>
+</body>
+</html>
